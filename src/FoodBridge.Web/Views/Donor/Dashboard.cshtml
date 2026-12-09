@@ -1,0 +1,51 @@
+@model List<FoodListing>
+@{
+    ViewData["Title"] = "Donor Dashboard";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-0">My Food Donations</h2>
+        <p class="text-muted small mb-0">Track surplus listings, recipient claims, live volunteer pickup, and confirm handoff.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-success fw-semibold">+ Donate Surplus Food</a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="fb-card p-5 text-center">
+        <h5 class="fw-bold">No donations posted yet</h5>
+        <p class="text-muted">Post surplus meals, produce, or groceries so nearby NGOs and communities can claim them.</p>
+        <a asp-action="Create" class="btn btn-success">Create First Listing</a>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var item in Model)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="fb-card p-3 h-100 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge bg-success-subtle text-success">@item.FoodCategory</span>
+                        <span class="badge bg-dark-subtle text-dark">@item.Status</span>
+                    </div>
+                    <h5 class="fw-bold">@item.Title</h5>
+                    <p class="small text-muted mb-2">@item.QuantityAmount.ToString("0.##") @item.QuantityUnit &bull; @item.PickupAddress</p>
+                    <p class="small mb-2 flex-grow-1">@item.Description</p>
+                    @if (item.Claim is not null)
+                    {
+                        <div class="small bg-light rounded p-2 mb-2">
+                            <strong>Claimed by:</strong> @(item.Claim.Recipient?.OrganizationName ?? item.Claim.Recipient?.FullName)<br />
+                            <strong>Delivery:</strong> @(item.Claim.NeedsVolunteer ? $"Volunteer ({item.Claim.VolunteerTask?.Volunteer?.FullName ?? "Searching..."})" : "Self-Pickup")
+                        </div>
+                    }
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <span class="small text-muted">Pickup by @item.PickupDeadline.ToString("MMM dd, HH:mm")</span>
+                        <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-success">Manage</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

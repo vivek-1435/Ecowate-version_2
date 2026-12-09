@@ -1,0 +1,135 @@
+﻿@using Microsoft.AspNetCore.Identity
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - FoodBridge</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="d-flex flex-column min-vh-100 bg-light-subtle">
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-dark fb-navbar shadow-sm">
+            <div class="container">
+                <a class="navbar-brand fw-bold d-flex align-items-center gap-2" asp-controller="Home" asp-action="Index">
+                    <span class="fb-logo-dot">FB</span>
+                    <span>FoodBridge</span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="mainNav">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="Home" asp-action="Index">Home</a>
+                        </li>
+                        @if (User.IsInRole(nameof(UserRole.Donor)))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Donor" asp-action="Dashboard">My Donations</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Donor" asp-action="Create">+ Donate Food</a>
+                            </li>
+                        }
+                        @if (User.IsInRole(nameof(UserRole.Recipient)))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Recipient" asp-action="Discover">Discover Food</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Recipient" asp-action="MyClaims">My Claims</a>
+                            </li>
+                        }
+                        @if (User.IsInRole(nameof(UserRole.Volunteer)))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Volunteer" asp-action="Tasks">Pickup Tasks</a>
+                            </li>
+                        }
+                        @if (User.IsInRole(nameof(UserRole.Admin)))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Admin" asp-action="Dashboard">Admin Console</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Admin" asp-action="Users">Users</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Admin" asp-action="Listings">Listings</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Admin" asp-action="Complaints">Complaints</a>
+                            </li>
+                        }
+                    </ul>
+                    <ul class="navbar-nav ms-auto align-items-lg-center gap-2">
+                        @if (SignInManager.IsSignedIn(User))
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Home" asp-action="ReportIssue">Report Issue</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link fw-semibold" asp-controller="Account" asp-action="Profile">
+                                    Profile
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
+                                </form>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Account" asp-action="Login">Login</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="btn btn-warning btn-sm fw-semibold text-dark px-3" asp-controller="Account" asp-action="Register">Get Started</a>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="flex-grow-1 py-4">
+        <div class="container">
+            @if (TempData["SuccessMessage"] is string ok)
+            {
+                <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+                    @ok
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] is string err)
+            {
+                <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+                    @err
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            }
+
+            @RenderBody()
+        </div>
+    </main>
+
+    <footer class="border-top bg-white py-3 mt-auto">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center text-muted small">
+            <span>FoodBridge &mdash; Smart Food Donation &amp; Redistribution Platform</span>
+            <span>ASP.NET Core MVC &bull; PostgreSQL + PostGIS &bull; SignalR &bull; Docker &bull; Ansible &bull; Nagios</span>
+        </div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    @await Html.PartialAsync("_MapScriptsPartial")
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

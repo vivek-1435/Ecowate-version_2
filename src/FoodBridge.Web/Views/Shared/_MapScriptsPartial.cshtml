@@ -1,0 +1,14 @@
+@inject IConfiguration Configuration
+@{
+    var apiKey = Environment.GetEnvironmentVariable("GOOGLE_MAPS_API_KEY")
+        ?? Configuration["GoogleMaps:ApiKey"]
+        ?? string.Empty;
+}
+<script>
+    window.FOODBRIDGE_MAPS_KEY = "@apiKey";
+</script>
+<script src="~/js/maps-helper.js" asp-append-version="true"></script>
+@if (!string.IsNullOrWhiteSpace(apiKey))
+{
+    <script async defer src="https://maps.googleapis.com/maps/api/js?key=@apiKey&callback=foodBridgeMapsReady"></script>
+}

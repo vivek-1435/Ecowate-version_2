@@ -1,0 +1,13 @@
+foodbridge_app_dir: /opt/foodbridge
+domain: app.example.com
+ssh_allowed_cidr: "REPLACE_WITH_YOUR_PUBLIC_IP/32"
+postgres_db: foodbridge
+postgres_user: foodbridge
+postgres_password: "CHANGE_ME_USE_A_LONG_RANDOM_PASSWORD"
+google_maps_api_key: ""
+nagios_user: nagiosadmin
+nagios_pass: "CHANGE_ME_USE_ANOTHER_LONG_RANDOM_PASSWORD"
+bootstrap_admin_email: admin@example.com
+bootstrap_admin_password: "CHANGE_ME_USE_A_LONG_RANDOM_ADMIN_PASSWORD"
+web_port: 8080
+nagios_port: 8081

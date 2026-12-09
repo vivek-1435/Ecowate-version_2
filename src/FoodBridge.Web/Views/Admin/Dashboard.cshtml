@@ -1,0 +1,113 @@
+@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Administrator Console";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-0">FoodBridge Operations &amp; Analytics</h2>
+        <p class="text-muted small mb-0">Monitor donations, user verifications, active volunteer GPS sessions, and platform health.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-controller="Health" asp-action="Check" target="_blank" class="btn btn-outline-dark btn-sm">Health JSON (/health)</a>
+        <a asp-action="Users" class="btn btn-outline-success btn-sm">Manage Users</a>
+        <a asp-action="Complaints" class="btn btn-outline-danger btn-sm">Complaints (@Model.OpenComplaints)</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="fb-card p-3">
+            <div class="small text-muted">Total Users</div>
+            <div class="fb-stat-value text-dark">@Model.TotalUsers</div>
+            <div class="small text-success">@Model.VerifiedUsers Verified &bull; @Model.TotalDonors D / @Model.TotalRecipients R / @Model.TotalVolunteers V</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="fb-card p-3">
+            <div class="small text-muted">Available Listings</div>
+            <div class="fb-stat-value text-success">@Model.AvailableListings</div>
+            <div class="small text-muted">of @Model.TotalListings total listings</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="fb-card p-3">
+            <div class="small text-muted">Active Deliveries</div>
+            <div class="fb-stat-value text-primary">@Model.ActiveDeliveries</div>
+            <div class="small text-muted">@Model.ActiveVolunteerTasks.Count active volunteer tasks</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="fb-card p-3">
+            <div class="small text-muted">Completed Donations</div>
+            <div class="fb-stat-value text-warning">@Model.CompletedDonations</div>
+            <div class="small text-danger">@Model.OpenComplaints open complaints</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="fb-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0">Recent Donations</h5>
+                <a asp-action="Listings" class="btn btn-sm btn-outline-secondary">View All</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Donor</th>
+                            <th>Recipient</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.RecentListings)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@item.Title</td>
+                                <td class="small">@(item.Donor?.OrganizationName ?? item.Donor?.FullName)</td>
+                                <td class="small">@(item.Claim?.Recipient?.OrganizationName ?? item.Claim?.Recipient?.FullName ?? "—")</td>
+                                <td><span class="badge bg-secondary-subtle text-dark">@item.Status</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="fb-card p-4 h-100">
+            <h5 class="fw-bold mb-3">Active Volunteer Tasks</h5>
+            @if (!Model.ActiveVolunteerTasks.Any())
+            {
+                <p class="text-muted small mb-0">No volunteer pickups currently in progress.</p>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var t in Model.ActiveVolunteerTasks)
+                    {
+                        <li class="list-group-item px-0">
+                            <div class="d-flex justify-content-between">
+                                <strong>@(t.Volunteer?.FullName ?? "Volunteer")</strong>
+                                <span class="badge bg-primary">@t.Status</span>
+                            </div>
+                            <div class="small text-muted">@t.DonationClaim?.FoodListing?.Title</div>
+                            <div class="small">
+                                GPS Consent: <strong>@(t.GpsConsentGranted ? "Enabled" : "Paused")</strong>
+                                @if (t.GpsConsentGranted && t.LastLatitude.HasValue)
+                                {
+                                    <span>&bull; (@t.LastLatitude.Value.ToString("F4"), @t.LastLongitude!.Value.ToString("F4"))</span>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    </div>
+</div>

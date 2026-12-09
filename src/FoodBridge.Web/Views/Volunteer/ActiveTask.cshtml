@@ -1,0 +1,135 @@
+@model VolunteerTask
+@{
+    ViewData["Title"] = $"Task #{Model.Id} Live Console";
+    var claim = Model.DonationClaim!;
+    var listing = claim.FoodListing!;
+    var isActive = Model.Status is VolunteerTaskStatus.Accepted or VolunteerTaskStatus.PickedUp or VolunteerTaskStatus.InTransit;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <a asp-action="Tasks" class="btn btn-sm btn-outline-secondary">&larr; All Tasks</a>
+    <span class="badge bg-primary fs-6">Task Status: @Model.Status</span>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="fb-card p-4 mb-4">
+            <h4 class="fw-bold mb-2">@listing.Title</h4>
+            <p class="small text-muted mb-3">@listing.QuantityAmount.ToString("0.##") @listing.QuantityUnit &bull; @listing.FoodCategory</p>
+
+            <div class="border rounded p-3 mb-3 bg-light">
+                <div class="small fw-bold text-success">STEP 1: PICKUP FROM DONOR</div>
+                <div class="fw-semibold">@(listing.Donor?.OrganizationName ?? listing.Donor?.FullName)</div>
+                <div class="small text-muted">@listing.PickupAddress</div>
+                <a target="_blank" rel="noopener"
+                   href="https://www.google.com/maps/dir/?api=1&destination=@listing.Latitude,@listing.Longitude"
+                   class="btn btn-sm btn-outline-success mt-2">Navigate to Pickup (Google Maps)</a>
+            </div>
+
+            <div class="border rounded p-3 mb-3 bg-light">
+                <div class="small fw-bold text-warning">STEP 2: DELIVER TO RECIPIENT</div>
+                <div class="fw-semibold">@(claim.Recipient?.OrganizationName ?? claim.Recipient?.FullName)</div>
+                <div class="small text-muted">@claim.DropoffAddress</div>
+                @if (!string.IsNullOrWhiteSpace(claim.Notes))
+                {
+                    <div class="small mt-1"><em>Note: @claim.Notes</em></div>
+                }
+                <a target="_blank" rel="noopener"
+                   href="https://www.google.com/maps/dir/?api=1&origin=@listing.Latitude,@listing.Longitude&destination=@claim.DropoffLatitude,@claim.DropoffLongitude"
+                   class="btn btn-sm btn-outline-warning text-dark mt-2">Navigate Pickup &rarr; Dropoff</a>
+            </div>
+
+            @if (isActive)
+            {
+                <h6 class="fw-bold mt-3">Update Delivery Progress</h6>
+                <div class="d-grid gap-2">
+                    @if (Model.Status == VolunteerTaskStatus.Accepted)
+                    {
+                        <form asp-action="UpdateStatus" method="post">
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="status" value="@VolunteerTaskStatus.PickedUp" />
+                            <button type="submit" class="btn btn-success w-100 fw-semibold">Confirm Food Picked Up</button>
+                        </form>
+                    }
+                    @if (Model.Status is VolunteerTaskStatus.Accepted or VolunteerTaskStatus.PickedUp)
+                    {
+                        <form asp-action="UpdateStatus" method="post">
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="status" value="@VolunteerTaskStatus.InTransit" />
+                            <button type="submit" class="btn btn-primary w-100 fw-semibold">Mark In Transit</button>
+                        </form>
+                    }
+                    <form asp-action="UpdateStatus" method="post">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <input type="hidden" name="status" value="@VolunteerTaskStatus.Completed" />
+                        <button type="submit" class="btn btn-dark w-100 fw-semibold">Confirm Delivery Completed</button>
+                    </form>
+
+                    @if (Model.Status == VolunteerTaskStatus.Accepted)
+                    {
+                        <form asp-action="Reject" asp-route-id="@Model.Id" method="post">
+                            <input type="hidden" name="reason" value="Returned before pickup" />
+                            <button type="submit" class="btn btn-outline-danger btn-sm w-100 mt-1">Reject / Return Task to Pool</button>
+                        </form>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="alert alert-success small mb-0">
+                    This task is <strong>@Model.Status</strong>. Live GPS broadcasting is turned off.
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="fb-card p-4 h-100">
+            <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                <h5 class="fw-bold mb-0">Live GPS Broadcaster (SignalR)</h5>
+                @if (isActive)
+                {
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="gpsConsentToggle" @(Model.GpsConsentGranted ? "checked" : null) />
+                        <label class="form-check-label small fw-semibold" for="gpsConsentToggle">Consent to Live GPS Sharing</label>
+                    </div>
+                }
+            </div>
+
+            @if (isActive)
+            {
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <button type="button" id="startGpsBtn" class="btn btn-sm btn-success">Start Browser GPS Stream</button>
+                    <button type="button" id="stopGpsBtn" class="btn btn-sm btn-outline-secondary">Stop GPS</button>
+                    <button type="button" id="simulateGpsBtn" class="btn btn-sm btn-outline-primary">Simulate Route Step</button>
+                </div>
+            }
+
+            <div id="gpsStreamStatus" class="small text-muted mb-2">Initializing SignalR connection...</div>
+            <div id="volunteerTaskMap" class="fb-map-canvas"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/volunteer-gps.js" asp-append-version="true"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            window.initVolunteerGpsBroadcaster({
+                taskId: @Model.Id,
+                mapContainerId: "volunteerTaskMap",
+                consentCheckboxId: "gpsConsentToggle",
+                startBtnId: "startGpsBtn",
+                stopBtnId: "stopGpsBtn",
+                simulateBtnId: "simulateGpsBtn",
+                statusElementId: "gpsStreamStatus",
+                pickupLat: @listing.Latitude,
+                pickupLng: @listing.Longitude,
+                dropoffLat: @claim.DropoffLatitude,
+                dropoffLng: @claim.DropoffLongitude,
+                initialVolunteerLat: @(Model.LastLatitude.HasValue ? Model.LastLatitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null"),
+                initialVolunteerLng: @(Model.LastLongitude.HasValue ? Model.LastLongitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null")
+            });
+        });
+    </script>
+}

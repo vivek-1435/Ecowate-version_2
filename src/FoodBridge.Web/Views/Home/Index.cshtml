@@ -1,0 +1,139 @@
+﻿@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment HostEnvironment
+@{
+    ViewData["Title"] = "Smart Food Donation & Redistribution";
+    var recent = ViewBag.RecentListings as List<FoodListing> ?? [];
+}
+
+<section class="fb-hero p-4 p-md-5 mb-4 shadow">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+            <span class="badge bg-warning text-dark mb-2">Cloud-Native Food Redistribution Platform</span>
+            <h1 class="display-5 fw-bold mb-3">Bridge Surplus Food to Communities in Real Time</h1>
+            <p class="lead mb-4 opacity-90">
+                FoodBridge connects restaurants, hotels, groceries, and households with verified NGOs, shelters, and local volunteers using PostGIS geospatial discovery, Google Maps navigation, and live SignalR GPS tracking.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    @if (User.IsInRole(nameof(UserRole.Donor)))
+                    {
+                        <a asp-controller="Donor" asp-action="Create" class="btn btn-warning fw-semibold text-dark px-4">Donate Surplus Food</a>
+                        <a asp-controller="Donor" asp-action="Dashboard" class="btn btn-outline-light px-4">Donor Dashboard</a>
+                    }
+                    else if (User.IsInRole(nameof(UserRole.Recipient)))
+                    {
+                        <a asp-controller="Recipient" asp-action="Discover" class="btn btn-warning fw-semibold text-dark px-4">Discover Nearby Food</a>
+                        <a asp-controller="Recipient" asp-action="MyClaims" class="btn btn-outline-light px-4">My Claims</a>
+                    }
+                    else if (User.IsInRole(nameof(UserRole.Volunteer)))
+                    {
+                        <a asp-controller="Volunteer" asp-action="Tasks" class="btn btn-warning fw-semibold text-dark px-4">View Pickup Tasks</a>
+                    }
+                    else if (User.IsInRole(nameof(UserRole.Admin)))
+                    {
+                        <a asp-controller="Admin" asp-action="Dashboard" class="btn btn-warning fw-semibold text-dark px-4">Open Admin Console</a>
+                    }
+                }
+                else
+                {
+                    <a asp-controller="Account" asp-action="Register" class="btn btn-warning fw-semibold text-dark px-4">Join FoodBridge</a>
+                    <a asp-controller="Account" asp-action="Login" class="btn btn-outline-light px-4">Sign In</a>
+                }
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="bg-white text-dark rounded-4 p-4 shadow-sm">
+                <h6 class="text-uppercase text-muted small fw-bold mb-3">Live Platform Impact</h6>
+                <div class="row text-center g-3">
+                    <div class="col-4">
+                        <div class="fb-stat-value text-success">@ViewBag.AvailableCount</div>
+                        <div class="small text-muted">Available</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="fb-stat-value text-primary">@ViewBag.CompletedCount</div>
+                        <div class="small text-muted">Delivered</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="fb-stat-value text-warning">@ViewBag.VolunteerCount</div>
+                        <div class="small text-muted">Volunteers</div>
+                    </div>
+                </div>
+                <hr />
+                @if (HostEnvironment.IsDevelopment())
+                {
+                    <div class="small text-muted">
+                        <strong>Demo Logins</strong> (Password: <code>Password123!</code>)<br />
+                        Donor: <code>donor@foodbridge.org</code><br />
+                        Recipient: <code>recipient@foodbridge.org</code><br />
+                        Volunteer: <code>volunteer@foodbridge.org</code><br />
+                        Admin: <code>admin@foodbridge.org</code>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="fb-card p-3 h-100">
+            <h6 class="fw-bold text-success">1. Donors</h6>
+            <p class="small text-muted mb-0">Restaurants, hotels, and individuals post surplus meals with expiry, deadline, and map pin.</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="fb-card p-3 h-100">
+            <h6 class="fw-bold text-success">2. Recipients</h6>
+            <p class="small text-muted mb-0">NGOs and community shelters discover nearby donations via PostGIS spatial radius search.</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="fb-card p-3 h-100">
+            <h6 class="fw-bold text-success">3. Volunteers</h6>
+            <p class="small text-muted mb-0">Accept pickup tasks, navigate via Google Maps, and stream live GPS with consent via SignalR.</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="fb-card p-3 h-100">
+            <h6 class="fw-bold text-success">4. Administrators</h6>
+            <p class="small text-muted mb-0">Verify organizations, resolve complaints, track active deliveries, and monitor health via Nagios.</p>
+        </div>
+    </div>
+</section>
+
+<section class="fb-card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold mb-0">Latest Available Donations</h4>
+        @if (User.IsInRole(nameof(UserRole.Recipient)) || User.IsInRole(nameof(UserRole.Admin)))
+        {
+            <a asp-controller="Recipient" asp-action="Discover" class="btn btn-sm btn-outline-success">Open Map Discovery</a>
+        }
+    </div>
+
+    @if (!recent.Any())
+    {
+        <p class="text-muted mb-0">No active food listings available right now.</p>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var item in recent)
+            {
+                <div class="col-md-4">
+                    <div class="border rounded-3 p-3 h-100 bg-white">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <span class="badge bg-success-subtle text-success">@item.FoodCategory</span>
+                            @if (item.Donor?.IsVerified == true)
+                            {
+                                <span class="badge badge-verified">Verified Donor</span>
+                            }
+                        </div>
+                        <h6 class="fw-bold mt-2">@item.Title</h6>
+                        <p class="small text-muted mb-2">@item.QuantityAmount.ToString("0.##") @item.QuantityUnit &bull; @item.PickupAddress</p>
+                        <div class="small text-secondary">Pickup by @item.PickupDeadline.ToString("MMM dd, HH:mm") UTC</div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</section>

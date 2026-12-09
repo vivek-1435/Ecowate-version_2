@@ -1,0 +1,47 @@
+@model List<FoodListing>
+@{
+    ViewData["Title"] = "Monitor All Listings";
+}
+
+<h2 class="fw-bold mb-3">All Food Listings &amp; Deliveries</h2>
+
+<div class="fb-card p-3 table-responsive">
+    <table class="table align-middle mb-0">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Title &amp; Quantity</th>
+                <th>Donor</th>
+                <th>Recipient</th>
+                <th>Volunteer</th>
+                <th>Status</th>
+                <th class="text-end">Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var l in Model)
+            {
+                <tr>
+                    <td>#@l.Id</td>
+                    <td>
+                        <div class="fw-semibold">@l.Title</div>
+                        <div class="small text-muted">@l.QuantityAmount.ToString("0.##") @l.QuantityUnit &bull; @l.PickupAddress</div>
+                    </td>
+                    <td class="small">@(l.Donor?.OrganizationName ?? l.Donor?.FullName)</td>
+                    <td class="small">@(l.Claim?.Recipient?.OrganizationName ?? l.Claim?.Recipient?.FullName ?? "—")</td>
+                    <td class="small">@(l.Claim?.VolunteerTask?.Volunteer?.FullName ?? (l.Claim?.NeedsVolunteer == true ? "Pending" : "—"))</td>
+                    <td><span class="badge bg-primary-subtle text-primary">@l.Status</span></td>
+                    <td class="text-end">
+                        <a asp-controller="Recipient" asp-action="Details" asp-route-id="@l.Id" class="btn btn-sm btn-outline-primary">Inspect</a>
+                        @if (l.Status != ListingStatus.Completed && l.Status != ListingStatus.Cancelled)
+                        {
+                            <form asp-action="CancelListing" asp-route-id="@l.Id" method="post" class="d-inline ms-1">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

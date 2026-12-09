@@ -1,0 +1,94 @@
+services:
+  # Container 1: FoodBridge ASP.NET Core MVC + SignalR Application
+  web:
+    build:
+      context: .
+      dockerfile: src/FoodBridge.Web/Dockerfile
+    container_name: foodbridge-web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=${POSTGRES_DB:-foodbridge};Username=${POSTGRES_USER:-foodbridge};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    volumes:
+      - foodbridge_dpkeys:/var/dpkeys
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # Container 2: PostgreSQL + PostGIS Spatial Database
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: foodbridge-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-foodbridge}
+      POSTGRES_USER: ${POSTGRES_USER:-foodbridge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - foodbridge_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-foodbridge} -d ${POSTGRES_DB:-foodbridge}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Container 3: Nagios Core Infrastructure & Application Monitoring
+  nagios:
+    image: jasonrivers/nagios:4.5.12
+    platform: linux/amd64
+    container_name: foodbridge-nagios
+    restart: unless-stopped
+    depends_on:
+      - web
+      - db
+    environment:
+      NAGIOSADMIN_USER: ${NAGIOS_USER:-nagiosadmin}
+      NAGIOSADMIN_PASS: ${NAGIOS_PASS:?Set NAGIOS_PASS in .env}
+    ports:
+      - "127.0.0.1:${NAGIOS_PORT:-8081}:80"
+    volumes:
+      - ./monitoring/nagios/foodbridge.cfg:/opt/nagios/etc/conf.d/foodbridge.cfg:ro
+      - ./monitoring/nagios/check_foodbridge.sh:/opt/nagios/libexec/check_foodbridge.sh:ro
+
+  # Public HTTPS entry point for AWS. Start with --profile production.
+  caddy:
+    image: caddy:2
+    profiles: ["production"]
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # Reserved for future service expansion (e.g., Python AI demand/spoilage forecasting service)
+  # future-ai-service:
+  #   profiles: ["expansion"]
+  #   build: ./services/ai
+  #   depends_on:
+  #     - db
+
+volumes:
+  foodbridge_pgdata:
+  foodbridge_dpkeys:
+  caddy_data:
+  caddy_config:

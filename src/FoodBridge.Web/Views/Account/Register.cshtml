@@ -1,0 +1,104 @@
+@model RegisterViewModel
+@{
+    ViewData["Title"] = "Register";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="fb-card p-4">
+            <h3 class="fw-bold mb-1">Create Your FoodBridge Account</h3>
+            <p class="text-muted small mb-4">Register as a Donor, Recipient (NGO/Individual), or Volunteer.</p>
+
+            <form asp-action="Register" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="FullName" class="form-label fw-semibold"></label>
+                        <input asp-for="FullName" class="form-control" />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Role" class="form-label fw-semibold"></label>
+                        <select asp-for="Role" class="form-select">
+                            <option value="@UserRole.Donor">Donor (Restaurant / Grocery / Individual)</option>
+                            <option value="@UserRole.Recipient">Recipient (NGO / Shelter / Individual)</option>
+                            <option value="@UserRole.Volunteer">Volunteer (Pickup &amp; Delivery Driver/Rider)</option>
+                        </select>
+                        <span asp-validation-for="Role" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Email" class="form-label fw-semibold"></label>
+                        <input asp-for="Email" class="form-control" />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="PhoneNumber" class="form-label fw-semibold"></label>
+                        <input asp-for="PhoneNumber" class="form-control" />
+                        <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="OrganizationName" class="form-label fw-semibold"></label>
+                        <input asp-for="OrganizationName" class="form-control" placeholder="Optional for individuals" />
+                        <span asp-validation-for="OrganizationName" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="Address" class="form-label fw-semibold"></label>
+                        <input asp-for="Address" class="form-control" />
+                        <span asp-validation-for="Address" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Password" class="form-label fw-semibold"></label>
+                        <input asp-for="Password" class="form-control" />
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="ConfirmPassword" class="form-label fw-semibold"></label>
+                        <input asp-for="ConfirmPassword" class="form-control" />
+                        <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label fw-semibold mb-0">Default Location (Optional — click map or use GPS)</label>
+                            <button type="button" id="regUseGpsBtn" class="btn btn-sm btn-outline-primary">Use My GPS</button>
+                        </div>
+                        <div id="registerMap" class="fb-map-canvas mb-2" style="height:260px;"></div>
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <input asp-for="Latitude" id="regLat" class="form-control form-control-sm" placeholder="Latitude" />
+                            </div>
+                            <div class="col-md-6">
+                                <input asp-for="Longitude" id="regLng" class="form-control form-control-sm" placeholder="Longitude" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-success px-4 fw-semibold">Create Account</button>
+                    <a asp-action="Login" class="btn btn-outline-secondary">Already have an account?</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            window.FoodBridgeMaps.initLocationPicker({
+                containerId: "registerMap",
+                latInputId: "regLat",
+                lngInputId: "regLng",
+                useGpsBtnId: "regUseGpsBtn",
+                defaultLat: 37.7749,
+                defaultLng: -122.4194
+            });
+        });
+    </script>
+}

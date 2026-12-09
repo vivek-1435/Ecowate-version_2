@@ -1,0 +1,202 @@
+@model FoodListing
+@{
+    ViewData["Title"] = Model.Title;
+    var claimModel = ViewBag.ClaimModel as ClaimFoodViewModel ?? new ClaimFoodViewModel { FoodListingId = Model.Id };
+    var task = Model.Claim?.VolunteerTask;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <a asp-action="Discover" class="btn btn-sm btn-outline-secondary">&larr; Back to Discovery</a>
+    <span class="badge bg-success fs-6">@Model.Status</span>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="fb-card p-4">
+            <span class="badge bg-success-subtle text-success mb-2">@Model.FoodCategory</span>
+            <h3 class="fw-bold">@Model.Title</h3>
+            <p class="small text-muted">
+                Donated by <strong>@(Model.Donor?.OrganizationName ?? Model.Donor?.FullName)</strong>
+                @if (Model.Donor?.IsVerified == true)
+                {
+                    <span class="badge badge-verified ms-1">Verified Donor</span>
+                }
+            </p>
+            <p>@Model.Description</p>
+
+            <dl class="row small">
+                <dt class="col-sm-4">Quantity</dt>
+                <dd class="col-sm-8">@Model.QuantityAmount.ToString("0.##") @Model.QuantityUnit</dd>
+                <dt class="col-sm-4">Dietary Notes</dt>
+                <dd class="col-sm-8">@(Model.DietaryNotes ?? "None specified")</dd>
+                <dt class="col-sm-4">Pickup Address</dt>
+                <dd class="col-sm-8">@Model.PickupAddress</dd>
+                <dt class="col-sm-4">Pickup Deadline</dt>
+                <dd class="col-sm-8">@Model.PickupDeadline.ToString("yyyy-MM-dd HH:mm") UTC</dd>
+                <dt class="col-sm-4">Expiry Time</dt>
+                <dd class="col-sm-8">@Model.ExpiryTime.ToString("yyyy-MM-dd HH:mm") UTC</dd>
+            </dl>
+
+            <a asp-controller="Home" asp-action="ReportIssue" asp-route-listingId="@Model.Id" asp-route-reportedUserId="@Model.DonorId" class="btn btn-sm btn-outline-danger">Report Listing</a>
+        </div>
+
+        @if (Model.Status == ListingStatus.Available && User.IsInRole(nameof(UserRole.Recipient)))
+        {
+            <div class="fb-card p-4 mt-4">
+                <h5 class="fw-bold mb-3">Claim This Donation</h5>
+                <form asp-action="Claim" method="post">
+                    <input type="hidden" name="FoodListingId" value="@Model.Id" />
+
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="needsVolunteerSwitch" name="NeedsVolunteer" value="true" checked />
+                        <input type="hidden" name="NeedsVolunteer" value="false" />
+                        <label class="form-check-label fw-semibold" for="needsVolunteerSwitch">
+                            Request volunteer pickup &amp; delivery
+                        </label>
+                        <div class="form-text">Turn off if your organization will handle self-pickup directly.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Drop-off / Organization Address</label>
+                        <input name="DropoffAddress" value="@claimModel.DropoffAddress" class="form-control" required />
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="small text-muted">Drop-off Latitude</label>
+                            <input id="claimLat" name="DropoffLatitude" value="@claimModel.DropoffLatitude" class="form-control form-control-sm" required />
+                        </div>
+                        <div class="col-6">
+                            <label class="small text-muted">Drop-off Longitude</label>
+                            <input id="claimLng" name="DropoffLongitude" value="@claimModel.DropoffLongitude" class="form-control form-control-sm" required />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Coordination Notes</label>
+                        <textarea name="Notes" class="form-control" rows="2" placeholder="Gate code, contact person, etc."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-success w-100 fw-semibold">Claim Donation</button>
+                </form>
+            </div>
+        }
+        else if (Model.Claim is not null)
+        {
+            <div class="fb-card p-4 mt-4">
+                <h5 class="fw-bold mb-2">Claim Status: @Model.Claim.Status</h5>
+                <p class="small mb-1"><strong>Drop-off:</strong> @Model.Claim.DropoffAddress</p>
+                <p class="small mb-3"><strong>Delivery Mode:</strong> @(Model.Claim.NeedsVolunteer ? "Volunteer Delivery" : "Self-Pickup")</p>
+
+                @if (User.IsInRole(nameof(UserRole.Recipient)) && !Model.Claim.RecipientConfirmedDelivery && Model.Status != ListingStatus.Cancelled)
+                {
+                    <form asp-action="ConfirmDelivery" method="post">
+                        <input type="hidden" name="claimId" value="@Model.Claim.Id" />
+                        <input type="hidden" name="listingId" value="@Model.Id" />
+                        <button type="submit" class="btn btn-success fw-semibold">Confirm Food Delivery Received</button>
+                    </form>
+                }
+                else if (Model.Claim.RecipientConfirmedDelivery)
+                {
+                    <div class="alert alert-success py-2 small mb-0">
+                        Delivery confirmed on @Model.Claim.RecipientConfirmedDeliveryAt?.ToString("MMM dd, HH:mm") UTC
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-6">
+        <div class="fb-card p-4 h-100">
+            @if (task is not null && Model.Claim is not null && task.Status is VolunteerTaskStatus.Accepted or VolunteerTaskStatus.PickedUp or VolunteerTaskStatus.InTransit)
+            {
+                <h5 class="fw-bold mb-2">Live Volunteer GPS Tracking</h5>
+                <p class="small text-muted mb-1">
+                    <strong>Volunteer:</strong> @(task.Volunteer?.FullName ?? "Assigned") &bull;
+                    <strong>Status:</strong> <span id="recTaskStatus">@task.Status</span>
+                </p>
+                <p class="small mb-2">
+                    <strong>Live Coordinates:</strong>
+                    <span id="recTaskCoords">
+                        @(task.GpsConsentGranted && task.LastLatitude.HasValue ? $"{task.LastLatitude:F5}, {task.LastLongitude:F5}" : "Waiting for volunteer GPS stream...")
+                    </span>
+                </p>
+                <div id="recipientTrackingMap" class="fb-map-canvas"></div>
+            }
+            else if (Model.Status == ListingStatus.Available)
+            {
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5 class="fw-bold mb-0">Pin Your Drop-off Location</h5>
+                    <button type="button" id="claimUseGpsBtn" class="btn btn-sm btn-outline-primary">Use GPS</button>
+                </div>
+                <div id="claimDropoffMap" class="fb-map-canvas mb-2"></div>
+                <p class="small text-muted mb-0">
+                    Pickup is at: <strong>@Model.PickupAddress</strong>
+                    (<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=@Model.Latitude,@Model.Longitude">Open in Google Maps</a>)
+                </p>
+            }
+            else
+            {
+                <h5 class="fw-bold mb-2">Donation Location</h5>
+                <div id="recipientStaticMap" class="fb-map-canvas"></div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @if (task is not null && Model.Claim is not null && task.Status is VolunteerTaskStatus.Accepted or VolunteerTaskStatus.PickedUp or VolunteerTaskStatus.InTransit)
+    {
+        <script src="~/js/live-tracking.js" asp-append-version="true"></script>
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                window.initLiveTaskViewer({
+                    taskId: @task.Id,
+                    mapContainerId: "recipientTrackingMap",
+                    statusElementId: "recTaskStatus",
+                    coordsElementId: "recTaskCoords",
+                    pickupLat: @Model.Latitude,
+                    pickupLng: @Model.Longitude,
+                    dropoffLat: @Model.Claim.DropoffLatitude,
+                    dropoffLng: @Model.Claim.DropoffLongitude,
+                    initialVolunteerLat: @(task.GpsConsentGranted && task.LastLatitude.HasValue ? task.LastLatitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null"),
+                    initialVolunteerLng: @(task.GpsConsentGranted && task.LastLongitude.HasValue ? task.LastLongitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null")
+                });
+            });
+        </script>
+    }
+    else if (Model.Status == ListingStatus.Available && User.IsInRole(nameof(UserRole.Recipient)))
+    {
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                window.FoodBridgeMaps.initLocationPicker({
+                    containerId: "claimDropoffMap",
+                    latInputId: "claimLat",
+                    lngInputId: "claimLng",
+                    useGpsBtnId: "claimUseGpsBtn",
+                    defaultLat: @claimModel.DropoffLatitude,
+                    defaultLng: @claimModel.DropoffLongitude
+                });
+            });
+        </script>
+    }
+    else
+    {
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                window.FoodBridgeMaps.initDiscoveryMap({
+                    containerId: "recipientStaticMap",
+                    centerLat: @Model.Latitude,
+                    centerLng: @Model.Longitude,
+                    items: [{
+                        id: @Model.Id,
+                        title: "@Html.Raw(Model.Title.Replace("\"", "\\\""))",
+                        quantity: "@Model.QuantityAmount @Model.QuantityUnit",
+                        latitude: @Model.Latitude,
+                        longitude: @Model.Longitude
+                    }]
+                });
+            });
+        </script>
+    }
+}

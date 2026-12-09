@@ -1,0 +1,9 @@
+.git
+.env
+.aws
+.codex
+.agents
+**/bin
+**/obj
+ansible/inventory.ini
+ansible/group_vars/all.yml

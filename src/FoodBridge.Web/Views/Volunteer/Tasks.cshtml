@@ -1,0 +1,90 @@
+@{
+    ViewData["Title"] = "Volunteer Pickup & Delivery Tasks";
+    var openTasks = ViewBag.OpenTasks as List<VolunteerTask> ?? [];
+    var myTasks = ViewBag.MyTasks as List<VolunteerTask> ?? [];
+}
+
+<h2 class="fw-bold mb-1">Volunteer Dispatch Board</h2>
+<p class="text-muted small mb-4">Accept open food pickup requests, navigate with Google Maps, and stream live GPS with your consent during active deliveries.</p>
+
+<div class="fb-card p-4 mb-4">
+    <h4 class="fw-bold mb-3">My Active &amp; Past Tasks</h4>
+    @if (!myTasks.Any())
+    {
+        <p class="text-muted mb-0">You have not accepted any delivery tasks yet.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Food Donation</th>
+                        <th>Pickup</th>
+                        <th>Drop-off</th>
+                        <th>Status</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var task in myTasks)
+                    {
+                        var listing = task.DonationClaim?.FoodListing;
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">@listing?.Title</div>
+                                <div class="small text-muted">@listing?.QuantityAmount.ToString("0.##") @listing?.QuantityUnit</div>
+                            </td>
+                            <td class="small">@listing?.PickupAddress</td>
+                            <td class="small">@task.DonationClaim?.DropoffAddress</td>
+                            <td><span class="badge bg-primary-subtle text-primary">@task.Status</span></td>
+                            <td class="text-end">
+                                <a asp-action="ActiveTask" asp-route-id="@task.Id" class="btn btn-sm btn-success">Open Console</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="fb-card p-4">
+    <h4 class="fw-bold mb-3">Available Pickup Requests (@openTasks.Count)</h4>
+    @if (!openTasks.Any())
+    {
+        <p class="text-muted mb-0">No open volunteer pickup tasks right now. Check back soon!</p>
+    }
+    else
+    {
+        <div class="row g-3">
+            @foreach (var task in openTasks)
+            {
+                var claim = task.DonationClaim;
+                var listing = claim?.FoodListing;
+                <div class="col-md-6">
+                    <div class="border rounded-3 p-3 h-100 bg-white d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="badge bg-warning-subtle text-dark">Open Task #@task.Id</span>
+                            <span class="small text-muted">Pickup by @listing?.PickupDeadline.ToString("MMM dd, HH:mm") UTC</span>
+                        </div>
+                        <h5 class="fw-bold">@listing?.Title</h5>
+                        <p class="small mb-1"><strong>From (Donor):</strong> @(listing?.Donor?.OrganizationName ?? listing?.Donor?.FullName) &mdash; @listing?.PickupAddress</p>
+                        <p class="small mb-3"><strong>To (Recipient):</strong> @(claim?.Recipient?.OrganizationName ?? claim?.Recipient?.FullName) &mdash; @claim?.DropoffAddress</p>
+
+                        <div class="mt-auto d-flex flex-wrap gap-2">
+                            <form asp-action="Accept" asp-route-id="@task.Id" method="post" class="flex-grow-1">
+                                <input type="hidden" name="gpsConsentGranted" value="true" />
+                                <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">Accept &amp; Share Live GPS</button>
+                            </form>
+                            <form asp-action="Reject" asp-route-id="@task.Id" method="post">
+                                <input type="hidden" name="reason" value="Unavailable" />
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">Decline</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

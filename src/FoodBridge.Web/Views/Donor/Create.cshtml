@@ -1,0 +1,112 @@
+@model CreateFoodListingViewModel
+@{
+    ViewData["Title"] = "Donate Surplus Food";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="fb-card p-4">
+            <h3 class="fw-bold mb-1">Post Surplus Food Donation</h3>
+            <p class="text-muted small mb-4">Provide accurate food details, expiry/pickup deadlines, and pin your pickup location.</p>
+
+            <form asp-action="Create" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label asp-for="Title" class="form-label fw-semibold"></label>
+                        <input asp-for="Title" class="form-control" placeholder="e.g., 30 Portions Fresh Vegetable Curry & Rice" />
+                        <span asp-validation-for="Title" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="FoodCategory" class="form-label fw-semibold"></label>
+                        <select asp-for="FoodCategory" class="form-select">
+                            <option value="Cooked Meals">Cooked Meals</option>
+                            <option value="Bakery">Bakery</option>
+                            <option value="Produce">Produce</option>
+                            <option value="Groceries">Groceries</option>
+                            <option value="Dairy & Beverages">Dairy &amp; Beverages</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label asp-for="QuantityAmount" class="form-label fw-semibold"></label>
+                        <input asp-for="QuantityAmount" class="form-control" type="number" step="0.1" />
+                        <span asp-validation-for="QuantityAmount" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-3">
+                        <label asp-for="QuantityUnit" class="form-label fw-semibold"></label>
+                        <input asp-for="QuantityUnit" class="form-control" placeholder="portions / kg / boxes" />
+                        <span asp-validation-for="QuantityUnit" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="DietaryNotes" class="form-label fw-semibold"></label>
+                        <input asp-for="DietaryNotes" class="form-control" placeholder="Vegetarian, Halal, Allergen info..." />
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="Description" class="form-label fw-semibold"></label>
+                        <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+                        <span asp-validation-for="Description" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="PickupDeadline" class="form-label fw-semibold"></label>
+                        <input asp-for="PickupDeadline" class="form-control" type="datetime-local" value="@Model.PickupDeadline.ToString("yyyy-MM-ddTHH:mm")" />
+                        <span asp-validation-for="PickupDeadline" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="ExpiryTime" class="form-label fw-semibold"></label>
+                        <input asp-for="ExpiryTime" class="form-control" type="datetime-local" value="@Model.ExpiryTime.ToString("yyyy-MM-ddTHH:mm")" />
+                        <span asp-validation-for="ExpiryTime" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="PickupAddress" class="form-label fw-semibold"></label>
+                        <input asp-for="PickupAddress" class="form-control" placeholder="Street address, suite or loading bay instructions" />
+                        <span asp-validation-for="PickupAddress" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label fw-semibold mb-0">Pin Pickup Location on Map</label>
+                            <button type="button" id="donorUseGpsBtn" class="btn btn-sm btn-outline-primary">Use Current GPS</button>
+                        </div>
+                        <div id="donorCreateMap" class="fb-map-canvas mb-2"></div>
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="small text-muted">Latitude</label>
+                                <input asp-for="Latitude" id="donorLat" class="form-control form-control-sm" />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="small text-muted">Longitude</label>
+                                <input asp-for="Longitude" id="donorLng" class="form-control form-control-sm" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-success px-4 fw-semibold">Publish Donation</button>
+                    <a asp-action="Dashboard" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            window.FoodBridgeMaps.initLocationPicker({
+                containerId: "donorCreateMap",
+                latInputId: "donorLat",
+                lngInputId: "donorLng",
+                useGpsBtnId: "donorUseGpsBtn",
+                defaultLat: @Model.Latitude,
+                defaultLng: @Model.Longitude
+            });
+        });
+    </script>
+}

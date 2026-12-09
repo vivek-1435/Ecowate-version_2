@@ -1,0 +1,56 @@
+@model List<DonationClaim>
+@{
+    ViewData["Title"] = "My Claimed Donations";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">My Claimed Donations</h2>
+        <p class="text-muted small mb-0">Track volunteer delivery status and confirm receipt when food arrives.</p>
+    </div>
+    <a asp-action="Discover" class="btn btn-success">Browse More Food</a>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="fb-card p-5 text-center">
+        <h5 class="fw-bold">No claimed donations yet</h5>
+        <p class="text-muted">Explore the discovery map to claim available surplus food near you.</p>
+        <a asp-action="Discover" class="btn btn-success">Discover Food</a>
+    </div>
+}
+else
+{
+    <div class="table-responsive fb-card p-3">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Donation</th>
+                    <th>Donor</th>
+                    <th>Delivery Mode</th>
+                    <th>Volunteer</th>
+                    <th>Status</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var claim in Model)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">@claim.FoodListing?.Title</div>
+                            <div class="small text-muted">@claim.FoodListing?.QuantityAmount.ToString("0.##") @claim.FoodListing?.QuantityUnit</div>
+                        </td>
+                        <td class="small">@(claim.FoodListing?.Donor?.OrganizationName ?? claim.FoodListing?.Donor?.FullName)</td>
+                        <td class="small">@(claim.NeedsVolunteer ? "Volunteer Delivery" : "Self-Pickup")</td>
+                        <td class="small">@(claim.VolunteerTask?.Volunteer?.FullName ?? (claim.NeedsVolunteer ? "Pending Assignment" : "N/A"))</td>
+                        <td><span class="badge bg-primary-subtle text-primary">@claim.Status</span></td>
+                        <td class="text-end">
+                            <a asp-action="Details" asp-route-id="@claim.FoodListingId" class="btn btn-sm btn-outline-success">Track / Confirm</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

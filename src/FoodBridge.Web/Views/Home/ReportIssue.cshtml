@@ -1,0 +1,45 @@
+@model SubmitComplaintViewModel
+@{
+    ViewData["Title"] = "Report an Issue";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-7">
+        <div class="fb-card p-4">
+            <h3 class="fw-bold mb-3">Report a Listing or Issue</h3>
+            <p class="text-muted small">Complaints are reviewed by FoodBridge administrators to keep food redistribution safe and reliable.</p>
+
+            <form asp-action="ReportIssue" method="post">
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                <input asp-for="FoodListingId" type="hidden" />
+                <input asp-for="ReportedUserId" type="hidden" />
+
+                <div class="mb-3">
+                    <label asp-for="Category" class="form-label fw-semibold"></label>
+                    <select asp-for="Category" class="form-select">
+                        <option value="Food Quality">Food Quality / Safety</option>
+                        <option value="No-Show">Pickup / Delivery No-Show</option>
+                        <option value="Incorrect Info">Incorrect Listing Information</option>
+                        <option value="Conduct">Unprofessional Conduct</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <span asp-validation-for="Category" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Description" class="form-label fw-semibold"></label>
+                    <textarea asp-for="Description" class="form-control" rows="4" placeholder="Describe what happened..."></textarea>
+                    <span asp-validation-for="Description" class="text-danger small"></span>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-danger">Submit Report</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,178 @@
+---
+- name: Provision AWS EC2 Ubuntu & Deploy FoodBridge Stack
+  hosts: foodbridge_ec2
+  become: true
+  vars_files:
+    - group_vars/all.yml
+
+  tasks:
+    - name: Validate deployment settings before changing the server
+      ansible.builtin.assert:
+        that:
+          - ansible_architecture == "x86_64"
+          - domain is defined and domain | length > 3 and '.' in domain and domain != "localhost"
+          - ssh_allowed_cidr is defined and ssh_allowed_cidr != "REPLACE_WITH_YOUR_PUBLIC_IP/32"
+          - postgres_password is defined and postgres_password | length >= 32 and not (postgres_password is search('CHANGE_ME'))
+          - nagios_pass is defined and nagios_pass | length >= 24 and not (nagios_pass is search('CHANGE_ME'))
+          - bootstrap_admin_email is defined and '@' in bootstrap_admin_email
+          - bootstrap_admin_password is defined and bootstrap_admin_password | length >= 16 and not (bootstrap_admin_password is search('CHANGE_ME'))
+          - bootstrap_admin_password is search('[A-Z]')
+          - bootstrap_admin_password is search('[a-z]')
+          - bootstrap_admin_password is search('[0-9]')
+          - bootstrap_admin_password is search('[^A-Za-z0-9]')
+        fail_msg: >-
+          Set a real DNS name, your SSH source CIDR, and unique strong database,
+          Nagios, and initial administrator secrets in the vaulted group_vars/all.yml.
+          This playbook currently targets x86_64 EC2 instances.
+
+    - name: Update apt cache and install prerequisite packages
+      ansible.builtin.apt:
+        name:
+          - apt-transport-https
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+          - ufw
+          - rsync
+        state: present
+        update_cache: true
+
+    - name: Create keyrings directory for Docker GPG key
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Add Docker official GPG key
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: "0644"
+
+    - name: Add Docker APT repository
+      ansible.builtin.deb822_repository:
+        name: docker
+        types: [deb]
+        uris: https://download.docker.com/linux/ubuntu
+        suites: "{{ ansible_distribution_release }}"
+        components: [stable]
+        architectures: [amd64]
+        signed_by: /etc/apt/keyrings/docker.asc
+        state: present
+
+    - name: Install Docker Engine and Docker Compose plugin
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+        update_cache: true
+
+    - name: Ensure Docker service is running and enabled
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Add ubuntu user to docker group
+      ansible.builtin.user:
+        name: "{{ ansible_user | default('ubuntu') }}"
+        groups: docker
+        append: true
+
+    - name: Set restrictive UFW defaults
+      community.general.ufw:
+        direction: incoming
+        policy: deny
+
+    - name: Allow outbound UFW traffic
+      community.general.ufw:
+        direction: outgoing
+        policy: allow
+
+    - name: Allow SSH only from the configured administrator network
+      community.general.ufw:
+        rule: allow
+        port: "22"
+        proto: tcp
+        from_ip: "{{ ssh_allowed_cidr }}"
+
+    - name: Allow public HTTP and HTTPS for Caddy
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop:
+        - "80"
+        - "443"
+
+    - name: Enable UFW firewall
+      community.general.ufw:
+        state: enabled
+
+    - name: Create FoodBridge application directory
+      ansible.builtin.file:
+        path: "{{ foodbridge_app_dir }}"
+        state: directory
+        owner: "{{ ansible_user | default('ubuntu') }}"
+        mode: "0755"
+
+    - name: Sync FoodBridge source and DevOps configs to EC2
+      ansible.posix.synchronize:
+        src: "{{ playbook_dir }}/../"
+        dest: "{{ foodbridge_app_dir }}/"
+        delete: true
+        rsync_opts:
+          - "--exclude=.git"
+          - "--exclude=bin"
+          - "--exclude=obj"
+          - "--exclude=.env"
+          - "--exclude=.aws"
+          - "--exclude=.codex"
+          - "--exclude=.agents"
+          - "--exclude=ansible/inventory.ini"
+          - "--exclude=ansible/group_vars/all.yml"
+
+    - name: Render production .env file
+      ansible.builtin.template:
+        src: templates/env.j2
+        dest: "{{ foodbridge_app_dir }}/.env"
+        mode: "0600"
+
+    - name: Ensure Nagios check script is executable
+      ansible.builtin.file:
+        path: "{{ foodbridge_app_dir }}/monitoring/nagios/check_foodbridge.sh"
+        mode: "0755"
+
+    - name: Build and start FoodBridge containers via Docker Compose
+      ansible.builtin.command:
+        cmd: docker compose --profile production up -d --build
+        chdir: "{{ foodbridge_app_dir }}"
+      register: compose_out
+      changed_when: true
+
+    - name: Remove the bootstrap administrator password from the server environment file
+      ansible.builtin.lineinfile:
+        path: "{{ foodbridge_app_dir }}/.env"
+        regexp: '^BOOTSTRAP_ADMIN_PASSWORD='
+        line: "BOOTSTRAP_ADMIN_PASSWORD="
+        mode: "0600"
+
+    - name: Recreate the web container without the one-time bootstrap password
+      ansible.builtin.command:
+        cmd: docker compose --profile production up -d --force-recreate web
+        chdir: "{{ foodbridge_app_dir }}"
+      changed_when: true
+
+    - name: Verify FoodBridge web health endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ web_port | default(8080) }}/health/nagios"
+        return_content: true
+      register: health_check
+      retries: 10
+      delay: 6
+      until: health_check.status == 200

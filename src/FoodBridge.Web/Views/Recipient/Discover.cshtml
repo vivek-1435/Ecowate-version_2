@@ -1,0 +1,133 @@
+@model DiscoverListingsViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Discover Nearby Food";
+    var mapItems = Model.Results.Select(r => new
+    {
+        id = r.Listing.Id,
+        title = r.Listing.Title,
+        quantity = $"{r.Listing.QuantityAmount:0.##} {r.Listing.QuantityUnit}",
+        latitude = r.Listing.Latitude,
+        longitude = r.Listing.Longitude,
+        detailsUrl = Url.Action("Details", "Recipient", new { id = r.Listing.Id })
+    });
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h2 class="fw-bold mb-0">Discover Surplus Food Near You</h2>
+        <p class="text-muted small mb-0">Powered by PostgreSQL + PostGIS spatial queries and Google Maps.</p>
+    </div>
+    @if (User.IsInRole(nameof(UserRole.Recipient)))
+    {
+        <a asp-action="MyClaims" class="btn btn-outline-success">View My Claims</a>
+    }
+</div>
+
+<div class="fb-card p-3 mb-4">
+    <form method="get" asp-action="Discover" class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Search Keyword</label>
+            <input type="text" name="q" value="@Model.Query" class="form-control form-control-sm" placeholder="e.g., pasta, bakery, street" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Category</label>
+            <select name="category" class="form-select form-select-sm">
+                <option value="">All Categories</option>
+                <option value="Cooked Meals" selected="@(Model.Category == "Cooked Meals")">Cooked Meals</option>
+                <option value="Bakery" selected="@(Model.Category == "Bakery")">Bakery</option>
+                <option value="Produce" selected="@(Model.Category == "Produce")">Produce</option>
+                <option value="Groceries" selected="@(Model.Category == "Groceries")">Groceries</option>
+                <option value="Dairy & Beverages" selected="@(Model.Category == "Dairy & Beverages")">Dairy &amp; Beverages</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Radius (km)</label>
+            <input type="number" name="radiusKm" value="@Model.RadiusKm" min="1" max="500" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Latitude</label>
+            <input type="text" id="discLat" name="lat" value="@Model.SearchLatitude" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Longitude</label>
+            <input type="text" id="discLng" name="lng" value="@Model.SearchLongitude" class="form-control form-control-sm" />
+        </div>
+        <div class="col-md-1 d-grid">
+            <button type="submit" class="btn btn-success btn-sm fw-semibold">Search</button>
+        </div>
+    </form>
+    <div class="mt-2">
+        <button type="button" id="discGpsBtn" class="btn btn-link btn-sm p-0 text-decoration-none">Use my current browser GPS location</button>
+    </div>
+</div>
+
+<div class="fb-card p-3 mb-4">
+    <div id="discoverMap" class="fb-map-canvas"></div>
+</div>
+
+@if (!Model.Results.Any())
+{
+    <div class="fb-card p-5 text-center">
+        <h5 class="fw-bold">No available listings found within @Model.RadiusKm km</h5>
+        <p class="text-muted mb-0">Try expanding the search radius or clearing category filters.</p>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var r in Model.Results)
+        {
+            var l = r.Listing;
+            <div class="col-md-6 col-lg-4">
+                <div class="fb-card p-3 h-100 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge bg-success-subtle text-success">@l.FoodCategory</span>
+                        @if (r.DistanceKm.HasValue)
+                        {
+                            <span class="badge bg-primary-subtle text-primary">@r.DistanceKm.Value km away</span>
+                        }
+                    </div>
+                    <h5 class="fw-bold">@l.Title</h5>
+                    <p class="small text-muted mb-1">
+                        <strong>Donor:</strong> @(l.Donor?.OrganizationName ?? l.Donor?.FullName)
+                        @if (l.Donor?.IsVerified == true)
+                        {
+                            <span class="badge badge-verified ms-1">Verified</span>
+                        }
+                    </p>
+                    <p class="small text-muted mb-2">@l.QuantityAmount.ToString("0.##") @l.QuantityUnit &bull; @l.PickupAddress</p>
+                    <p class="small flex-grow-1">@l.Description</p>
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                        <span class="small text-muted">Pickup by @l.PickupDeadline.ToString("MMM dd, HH:mm")</span>
+                        <a asp-action="Details" asp-route-id="@l.Id" class="btn btn-sm btn-success fw-semibold">View &amp; Claim</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const items = @Html.Raw(JsonSerializer.Serialize(mapItems));
+            window.FoodBridgeMaps.initDiscoveryMap({
+                containerId: "discoverMap",
+                centerLat: @(Model.SearchLatitude ?? 37.7749),
+                centerLng: @(Model.SearchLongitude ?? -122.4194),
+                items: items
+            });
+
+            const gpsBtn = document.getElementById("discGpsBtn");
+            if (gpsBtn && navigator.geolocation) {
+                gpsBtn.addEventListener("click", () => {
+                    navigator.geolocation.getCurrentPosition((pos) => {
+                        document.getElementById("discLat").value = pos.coords.latitude.toFixed(6);
+                        document.getElementById("discLng").value = pos.coords.longitude.toFixed(6);
+                    });
+                });
+            }
+        });
+    </script>
+}
